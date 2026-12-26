@@ -86,11 +86,16 @@ class NekoraApi {
   Future<Json> messages(String room, {String? version}) => request('GET', '/api/messages', query: {
     'room': room, 'compact': '1', if (version != null) 'version': version,
   });
-  Future<Json> send(String room, String text, String clientId, {Json? media, bool sticker = false, String? replyTo}) =>
+  Future<Json> send(String room, String text, String clientId, {Json? media, bool sticker = false, String? replyTo, String? savedStickerId, Json? stickerAudio, Json? stickerMotion, int? voiceDuration}) =>
       request('POST', '/api/messages', query: {'compact': '1'}, body: {
         'roomId': room, 'text': text, 'clientId': clientId,
         if (media != null) 'media': media,
         if (sticker) 'sticker': true,
+        if (savedStickerId != null) 'savedStickerId': savedStickerId,
+        if (stickerAudio != null) 'stickerAudio': stickerAudio,
+        if (stickerMotion != null) 'stickerMotion': stickerMotion,
+        if (voiceDuration != null) 'voice': true,
+        if (voiceDuration != null) 'voiceDuration': voiceDuration,
         if (replyTo != null) 'replyTo': replyTo,
       }, timeout: 90);
   Future<void> logout() async { try { await request('POST', '/api/logout'); } finally { session = null; } }
@@ -101,7 +106,7 @@ class NekoraApi {
     final raw = str(value);
     if (!raw.startsWith('/') || raw.startsWith('//')) return null;
     if (!raw.startsWith('/api/media/') && !raw.startsWith('/api/chat/media/') &&
-        !raw.startsWith('/assets/') && !raw.startsWith('/api/bots/image/')) return null;
+        !raw.startsWith('/assets/') && !raw.startsWith('/api/bots/image/') && !raw.startsWith('/api/stickers/saved-media?')) return null;
     final u = path(raw);
     return u.origin == origin.origin ? u : null;
   }

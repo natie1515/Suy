@@ -11,6 +11,9 @@ on:
         description: URL HTTPS pública de tu servidor Nekora (opcional)
         required: false
         type: string
+concurrency:
+  group: nekora-preview-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
