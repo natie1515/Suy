@@ -1,5 +1,10 @@
 name: Nekora Android preview
 on:
+  push:
+    branches: [nekora-mobile]
+    paths:
+      - 'nekora_mobile/**'
+      - '.github/workflows/nekora-android-preview.yml'
   workflow_dispatch:
     inputs:
       server_url:
