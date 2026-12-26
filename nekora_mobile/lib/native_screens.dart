@@ -122,7 +122,7 @@ class _NativeProfileState extends State<NativeProfile>{
   ListTile(leading:const Icon(Icons.edit_outlined),title:const Text('Editar perfil'),onTap:edit),
   ListTile(leading:const Icon(Icons.auto_awesome),title:const Text('Decoraciones y marcos'),onTap:decorations),
   ListTile(leading:const Icon(Icons.palette_outlined),title:const Text('Nombre, temas y estado'),onTap:()=>widget.openWeb('/profile')),
-  ListTile(leading:const Icon(Icons.smart_toy_outlined),title:const Text('Estudio de bots'),onTap:()=>widget.openWeb('/bots')),
+  ListTile(leading:const Icon(Icons.smart_toy_outlined),title:const Text('Estudio de bots'),onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>NativeBots(api:widget.api)))),
   if(me['role']=='owner')ListTile(leading:const Icon(Icons.admin_panel_settings_outlined),title:const Text('Administración'),onTap:()=>widget.openWeb('/profile')),
   ListTile(leading:const Icon(Icons.info_outline),title:const Text('Licencias'),onTap:()=>showLicensePage(context:context,applicationName:'Nekora Social')),
   ListTile(leading:const Icon(Icons.logout),title:const Text('Cerrar sesión'),onTap:()async{Navigator.of(context).pop();await widget.logout();})
@@ -148,4 +148,45 @@ class _DecorationEditorState extends State<DecorationEditor>{
  late Map<String,String> values;@override void initState(){super.initState();values={for(final k in ['deco','frame','plate'])k:str(widget.me[k])};}
  @override Widget build(BuildContext context)=>AlertDialog(title:const Text('Decoraciones'),content:Column(mainAxisSize:MainAxisSize.min,children:['deco','frame','plate'].map((k){
  final options=rows(widget.catalog[k=='deco'?'avatar':k]);final ids=options.map((x)=>str(x['id'])).toSet();return DropdownButtonFormField<String>(value:ids.contains(values[k])?values[k]:'',decoration:InputDecoration(labelText:const {'deco':'Avatar','frame':'Marco','plate':'Placa'}[k]),items:[const DropdownMenuItem(value:'',child:Text('Ninguno')),...options.map((x)=>DropdownMenuItem(value:str(x['id']),child:Text(str(x['name']).isEmpty?str(x['id']):str(x['name']))))],onChanged:(v)=>setState(()=>values[k]=v??''));}).toList()),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(context,Map<String,dynamic>.from(values)),child:const Text('Aplicar'))]);
+}
+
+class NativeBots extends StatefulWidget{
+ const NativeBots({super.key,required this.api,this.initialRoom});final NekoraApi api;final String? initialRoom;
+ @override State<NativeBots> createState()=>_NativeBotsState();
+}
+class _NativeBotsState extends State<NativeBots>{
+ List<Json> bots=[],rooms=[],catalog=[];String uid='';bool loading=true,busy=false;
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{try{final data=await widget.api.state();if(mounted)setState((){uid=str(object(data['me'])['id']);bots=rows(data['bots']).where((b)=>b['owner']==uid||b['id']=='nekora-bot-oficial').toList();rooms=rows(data['rooms']).where((r)=>r['type']=='group'&&r['admins'] is List&&(r['admins'] as List).contains(uid)).toList();catalog=rows(data['botCatalog']);loading=false;});}catch(e){if(mounted){setState(()=>loading=false);toast(context,errorText(e));}}}
+ Future<void> tokenDialog(String token)async{if(!mounted||token.isEmpty)return;await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Token privado del bot'),content:Column(mainAxisSize:MainAxisSize.min,children:[const Text('Guárdalo en un lugar seguro. No lo compartas ni lo publiques.'),const SizedBox(height:12),SelectableText(token)]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cerrar'))]));}
+ Future<void> create()async{
+  final data=await showDialog<Json>(context:context,builder:(_)=>BotEditor(catalog:catalog));
+  if(data==null||!mounted)return;setState(()=>busy=true);
+  try{final result=await widget.api.request('POST','/api/bots',body:data);await tokenDialog(str(result['token']));await load();}catch(e){if(mounted)toast(context,errorText(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> config(Json bot)async{
+  final data=await showDialog<Json>(context:context,builder:(_)=>BotEditor(catalog:catalog,bot:bot));
+  if(data==null||!mounted)return;setState(()=>busy=true);
+  try{await widget.api.request('POST','/api/bots/config',body:{'id':bot['id'],...data});await load();}catch(e){if(mounted)toast(context,errorText(e));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> install(Json bot)async{
+  if(rooms.isEmpty){toast(context,'Necesitas administrar un grupo.');return;}
+  final choice=await showDialog<Json>(context:context,builder:(ctx)=>AlertDialog(title:Text('Grupos · ${str(bot['name'])}'),content:SizedBox(width:350,child:ListView(shrinkWrap:true,children:rooms.map((r){final installed=r['bots'] is List&&(r['bots'] as List).contains(bot['id']);return ListTile(title:Text(str(r['name'])),trailing:Icon(installed?Icons.remove_circle_outline:Icons.add_circle_outline),subtitle:Text(installed?'Quitar bot':'Instalar bot'),onTap:()=>Navigator.pop(ctx,{'roomId':r['id'],'remove':installed}));}).toList())),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cerrar'))]));
+  if(choice==null||!mounted)return;
+  try{await widget.api.request('POST','/api/bots/install',body:{'id':bot['id'],...choice});await load();if(mounted)toast(context,'Grupo actualizado');}catch(e){if(mounted)toast(context,errorText(e));}
+ }
+ Future<void> rotate(Json bot)async{
+  final confirm=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('¿Renovar token?'),content:const Text('El token anterior dejará de funcionar.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancelar')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Renovar'))]));
+  if(confirm!=true||!mounted)return;try{final result=await widget.api.request('POST','/api/bots/config',body:{'id':bot['id'],'rotate':true});await tokenDialog(str(result['token']));}catch(e){if(mounted)toast(context,errorText(e));}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Estudio de bots'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),floatingActionButton:FloatingActionButton(onPressed:busy?null:create,child:const Icon(Icons.add)),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.fromLTRB(12,12,12,88),children:bots.map((b)=>Card(child:Column(children:[ListTile(leading:NativeAvatar(api:widget.api,person:b),title:Text(str(b['name'])),subtitle:Text('Prefijo: ${str(b['prefix'])} · ${b['enabled']==true?'Activo':'Desactivado'}')),Wrap(spacing:8,children:[TextButton.icon(onPressed:()=>install(b),icon:const Icon(Icons.group_add_outlined),label:const Text('Grupos')),if(b['owner']==uid)TextButton.icon(onPressed:busy?null:()=>config(b),icon:const Icon(Icons.settings_outlined),label:const Text('Configurar')),if(b['owner']==uid)TextButton.icon(onPressed:()=>rotate(b),icon:const Icon(Icons.key_outlined),label:const Text('Token privado'))])]))).toList()));
+}
+class BotEditor extends StatefulWidget{
+ const BotEditor({super.key,required this.catalog,this.bot});final List<Json> catalog;final Json? bot;@override State<BotEditor> createState()=>_BotEditorState();
+}
+class _BotEditorState extends State<BotEditor>{
+ late final TextEditingController name,prefix,commands;late bool enabled,external;late Set<String> categories;
+ @override void initState(){super.initState();final b=widget.bot??{};name=TextEditingController(text:str(b['name']));prefix=TextEditingController(text:str(b['prefix']).isEmpty?'.':str(b['prefix']));commands=TextEditingController(text:object(b['commands']).entries.map((e)=>'${e.key}=${e.value}').join('\n'));enabled=b['enabled']!=false;external=b['external']==true;categories=b['categories'] is List?(b['categories'] as List).whereType<String>().toSet():widget.catalog.map((c)=>str(c['id'])).toSet();}
+ @override void dispose(){name.dispose();prefix.dispose();commands.dispose();super.dispose();}
+ @override Widget build(BuildContext context)=>AlertDialog(title:Text(widget.bot==null?'Nuevo bot':'Configurar bot'),content:SizedBox(width:360,child:SingleChildScrollView(child:Column(children:[TextField(controller:name,maxLength:40,decoration:const InputDecoration(labelText:'Nombre')),TextField(controller:prefix,maxLength:3,decoration:const InputDecoration(labelText:'Prefijo')),SwitchListTile(value:external,title:const Text('SDK externo'),onChanged:(v)=>setState(()=>external=v)),if(widget.bot!=null)...[SwitchListTile(value:enabled,title:const Text('Activado'),onChanged:(v)=>setState(()=>enabled=v)),...widget.catalog.where((c)=>c['id']!='general'&&c['officialOnly']!=true).map((c)=>CheckboxListTile(value:categories.contains(c['id']),title:Text(str(c['name'])),onChanged:(v)=>setState((){if(v==true)categories.add(str(c['id']));else categories.remove(c['id']);}))),TextField(controller:commands,maxLines:4,decoration:const InputDecoration(labelText:'Comandos propios (nombre=respuesta)'))]]))),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Cancelar')),FilledButton(onPressed:(){if(name.text.trim().isEmpty||prefix.text.trim().isEmpty)return;final custom=<String,String>{};for(final line in commands.text.split('\n')){final i=line.indexOf('=');if(i>0)custom[line.substring(0,i).trim()]=line.substring(i+1).trim();}Navigator.pop(context,{'name':name.text.trim(),'prefix':prefix.text.trim(),'external':external,'enabled':enabled,'categories':categories.toList(),'commands':custom});},child:const Text('Guardar'))]);
 }

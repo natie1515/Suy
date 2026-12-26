@@ -12,14 +12,14 @@ Segunda etapa de la adaptación de Suy a Nekora. El código original de Fluxer s
 - Social nativo con publicaciones, comentarios, likes e historias; perfil editable, decoraciones, amigos, creación y unión a grupos.
 - Botones de reacciones, edición y eliminación de mensajes, fijar y guardar stickers; creador de stickers de imagen y vídeo con audio; grabación de notas de voz.
 - Notificaciones Android opcionales mientras la app está abierta; no se muestran textos privados en las notificaciones.
-- Clips, gestión de bots y opciones avanzadas todavía disponibles mediante la interfaz web autenticada de Nekora.
+- Estudio de bots nativo: creación, configuración, categorías, instalación en grupos y renovación de token. Clips y opciones avanzadas todavía disponibles mediante la interfaz web autenticada de Nekora.
 - Tema claro/oscuro, interfaz Material y color rosa de Nekora.
 
 No se conecta a APIs de Fluxer. Las pantallas nativas consultan únicamente el servidor Nekora que escriba el usuario. La URL debe usar HTTPS (es posible preconfigurarla al compilar). No hay claves privadas dentro del cliente.
 
 ## Pendiente
 
-La UI completa de Fluxer no es directamente compatible con el backend de Nekora: sus modelos de datos, gateway y voz son distintos. La migración de las opciones avanzadas de bots y administración, llamadas de voz/vídeo y push en segundo plano está pendiente. No se muestran acciones ficticias de llamada ni se incluyen sus SDK originales. Los contadores en la app se actualizan cada 2–3 segundos; esto no equivale a push si la app está cerrada.
+La UI completa de Fluxer no es directamente compatible con el backend de Nekora: sus modelos de datos, gateway y voz son distintos. La migración de las opciones avanzadas de administración, llamadas de voz/vídeo y push en segundo plano está pendiente. No se muestran acciones ficticias de llamada ni se incluyen sus SDK originales. Los contadores en la app se actualizan cada 2–3 segundos; esto no equivale a push si la app está cerrada.
 
 ## Compilar un APK de prueba
 

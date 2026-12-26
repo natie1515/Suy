@@ -151,6 +151,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void web(String route)=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>NekoraWeb(api:widget.api,route:route)));
   void friends()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>NativeFriends(api:widget.api,openChat:open)));
   void social()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>NativeFeed(api:widget.api,me:widget.me,openWeb:web)));
+  void botStudio()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>NativeBots(api:widget.api)));
   void profile()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>NativeProfile(api:widget.api,logout:widget.logout,openWeb:web)));
   Future<void> newGroup()async{
     final action=await showModalBottomSheet<String>(context:context,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -177,7 +178,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     return Scaffold(
       appBar:AppBar(title:Text('Nekora · $title',style:const TextStyle(fontWeight:FontWeight.w700)),actions:[
         IconButton(tooltip:'Actualizar',icon:const Icon(Icons.refresh),onPressed:()=>refresh(full:true)),
-        PopupMenuButton<String>(onSelected:(v){if(v=='logout')widget.logout();else if(v=='license')showLicensePage(context:context,applicationName:'Nekora Social');else if(v=='/friends')friends();else if(v=='/profile')profile();else if(v=='notifications')toggleNotifications();else web(v);},itemBuilder:(_)=>[
+        PopupMenuButton<String>(onSelected:(v){if(v=='logout')widget.logout();else if(v=='license')showLicensePage(context:context,applicationName:'Nekora Social');else if(v=='/friends')friends();else if(v=='/profile')profile();else if(v=='notifications')toggleNotifications();else if(v=='/bots')botStudio();else web(v);},itemBuilder:(_)=>[
           PopupMenuItem(value:'notifications',child:Text(notificationsEnabled?'Desactivar avisos':'Activar avisos')) ,
           const PopupMenuItem(value:'/friends',child:Text('Amigos')),PopupMenuItem(value:'/profile',child:Text('Mi perfil')),
           PopupMenuItem(value:'/bots',child:Text('Estudio de bots')),PopupMenuItem(value:'license',child:Text('Licencias')),
@@ -340,7 +341,7 @@ class _ChatState extends State<Chat> with WidgetsBindingObserver {
     try{
       if(action=='invite'){final res=await widget.api.request('POST','/api/rooms/invite',body:{'roomId':rid});if(mounted)await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Código de invitación'),content:SelectableText(str(res['code'])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cerrar'))]));}
       else if(action=='edit'){final title=await askText(context,'Nombre del grupo',value:widget.title,max:60);if(title!=null&&title.isNotEmpty)await widget.api.request('POST','/api/rooms/settings',body:{'roomId':rid,'name':title,'description':str(room['description'])});}
-      else if(action=='bots'&&mounted)Navigator.of(context).push(MaterialPageRoute(builder:(_)=>NekoraWeb(api:widget.api,route:'/bots')));
+      else if(action=='bots'&&mounted)Navigator.of(context).push(MaterialPageRoute(builder:(_)=>NativeBots(api:widget.api,initialRoom:rid)));
     }catch(e){if(mounted)setState(()=>error=displayError(e));}
   }
   Future<void> emoji()async{
@@ -379,7 +380,7 @@ class _ChatState extends State<Chat> with WidgetsBindingObserver {
           if(object(m['reactions']).isNotEmpty)Text(object(m['reactions']).values.join(' ')),
           if(m['menu']==true)OutlinedButton.icon(onPressed:()=>commandMenu(str(m['sender'])),icon:const Icon(Icons.folder_outlined),label:const Text('Categorías')),
         ],
-        const SizedBox(height:3),Text(TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(number(m['time']))).format(context),style:Theme.of(context).textTheme.labelSmall),
+        const SizedBox(height:3),Row(mainAxisSize:MainAxisSize.min,children:[Text(TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(number(m['time']))).format(context),style:Theme.of(context).textTheme.labelSmall),if(m['deleted']!=true)InkWell(onTap:()=>messageOptions(m),child:const Padding(padding:EdgeInsets.only(left:12),child:Icon(Icons.more_horiz,size:18)))]),
       ]),
     )));
   }

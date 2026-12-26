@@ -24,6 +24,8 @@ jobs:
         with:
           submodules: false
           fetch-depth: 1
+          sparse-checkout: nekora_mobile
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,6 +33,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
       - name: Build preview
         working-directory: nekora_mobile
         env:
